@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#14251e"><title>FitTrack V2</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root{--bg:#f3f6f4;--card:#fff;--ink:#17231d;--muted:#69776f;--green:#188653;--line:#e1e9e4;--soft:#e8f5ee}
+[data-theme=dark]{--bg:#101713;--card:#1b2620;--ink:#edf5ef;--muted:#a9b8ae;--line:#33443a;--soft:#233c2d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:#14251e;color:white;padding:18px max(16px,calc((100% - 1050px)/2));display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:0;z-index:3}
+h1{font-size:21px;margin:0}header small{color:#b8d4c2}.wrap{max-width:1050px;margin:auto;padding:16px}
+nav{display:flex;gap:7px;overflow:auto;padding:10px 0 14px;position:sticky;top:63px;background:var(--bg);z-index:2}
+nav button,.btn{border:0;border-radius:12px;padding:10px 13px;background:var(--soft);color:var(--ink);font-weight:650;white-space:nowrap;cursor:pointer}
+nav button.active,.primary{background:var(--green);color:white}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:15px;margin-bottom:12px}
+.card h2{font-size:16px;margin:0 0 12px}.metric{font-size:25px;font-weight:750}.muted{color:var(--muted);font-size:13px}
+input,select,textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin:5px 0 10px;font:inherit}
+label{font-size:13px;color:var(--muted)}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+button{font:inherit}.actions{display:flex;gap:7px;flex-wrap:wrap}.entry{padding:9px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px}
+.entry:last-child{border:0}.hidden{display:none!important}.bar{height:9px;background:var(--line);border-radius:9px;overflow:hidden;margin:8px 0}.bar span{display:block;height:100%;background:var(--green)}
+.check{display:flex;align-items:center;gap:8px;padding:8px 0}.check input{width:auto;margin:0}
+small{color:var(--muted)}.danger{background:#fbe9e7;color:#9e2d24}.pill{display:inline-block;background:var(--soft);border-radius:20px;padding:4px 9px;font-size:12px}
+footer{text-align:center;color:var(--muted);padding:25px;font-size:12px}
+</style></head>
+<body>
+<header><div><h1>FitTrack <span style="color:#72d69d">V2</span></h1><small>Your daily health & fitness companion</small></div><button class="btn" id="themeBtn">☾ Theme</button></header>
+<div class="wrap">
+<nav id="nav"></nav>
+<main id="app"></main>
+<footer>Saved on this device • Export a backup regularly • No subscription</footer>
+</div>
+<script>
+const today=()=>new Date().toISOString().slice(0,10);
+const defaults={profile:{weight:85,targetWeight:71,height:173,calories:1900,protein:120,waterTarget:2500,stepsTarget:8000},foods:[],weights:[],water:[],sleep:[],workouts:[],habits:[],lifestyle:[],steps:[],settings:{theme:'light'},customHabits:['Follow diet plan','Complete gym workout','Complete daily walking target','Reach daily water target','Sleep at least 7 hours','Wake up on time','Avoid sugary drinks','Avoid junk food']};
+let db=JSON.parse(localStorage.getItem('fittrackV2')||'null')||defaults;
+function save(){localStorage.setItem('fittrackV2',JSON.stringify(db))}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const navItems=['Overview','Workout','Food','Water','Weight','Sleep','Habits','Lifestyle','Steps','Reports','Settings'];let page='Overview';
+document.querySelector('#nav').innerHTML=navItems.map(x=>`<button data-page="${x}">${x}</button>`).join('');
+document.querySelector('#nav').addEventListener('click',e=>{if(e.target.dataset.page){page=e.target.dataset.page;render()}});
+document.querySelector('#themeBtn').onclick=()=>{db.settings.theme=db.settings.theme==='dark'?'light':'dark';save();render()};
+function sum(arr,key){return arr.filter(x=>x.date===today()).reduce((a,x)=>a+(+x[key]||0),0)}
+function field(label,id,type='text',value='',extra=''){return `<label>${label}</label><input id="${id}" type="${type}" value="${esc(value)}" ${extra}>`}
+function btn(text,fn,cls='primary'){return `<button class="btn ${cls}" onclick="${fn}">${text}</button>`}
+function card(title,body){return `<section class="card"><h2>${title}</h2>${body}</section>`}
+function progress(v,t){return `<div class="bar"><span style="width:${Math.min(100,t?100*v/t:0)}%"></span></div>`}
+function list(items,render){return items.length?items.slice().reverse().map(render).join(''):'<p class="muted">No entries yet.</p>'}
+function render(){
+ document.documentElement.dataset.theme=db.settings.theme||'light';
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
+ const root=document.querySelector('#app');let out='';
+ if(page==='Overview'){
+ let kcal=sum(db.foods,'calories'),prot=sum(db.foods,'protein'),water=sum(db.water,'ml'),steps=sum(db.steps,'count');
+ out=`<div class="grid">
+ ${card('Calories today',`<div class="metric">${kcal} <small>/ ${db.profile.calories} kcal</small></div>${progress(kcal,db.profile.calories)}`)}
+ ${card('Protein today',`<div class="metric">${prot} <small>/ ${db.profile.protein} g</small></div>${progress(prot,db.profile.protein)}`)}
+ ${card('Water today',`<div class="metric">${water} <small>/ ${db.profile.waterTarget} ml</small></div>${progress(water,db.profile.waterTarget)}`)}
+ ${card('Steps today',`<div class="metric">${steps} <small>/ ${db.profile.stepsTarget}</small></div>${progress(steps,db.profile.stepsTarget)}`)}
+ </div>${card('Today at a glance',`<div class="row"><div><b>${db.profile.weight} kg</b><p class="muted">Latest weight</p></div><div><b>${db.workouts.filter(x=>x.date===today()).length}</b><p class="muted">Workouts logged</p></div><div><b>${db.sleep.filter(x=>x.date===today()).slice(-1)[0]?.hours||'—'} hrs</b><p class="muted">Sleep logged</p></div></div>`)}
+ ${card('Quick actions',`<div class="actions">${btn('+ 250 ml water',"quickWater(250)")}${btn('+ 500 ml water',"quickWater(500)")}${btn('Log steps',"page='Steps';render()")}${btn('Log food',"page='Food';render()")}</div>`)}
+ ${card('Your starter targets',`<p>Calories: <b>${db.profile.calories} kcal/day</b> • Protein: <b>${db.profile.protein} g/day</b></p><small>Starting estimates, editable in Settings. Adjust based on progress and how you feel.</small>`)}`
+ }else if(page==='Food'){
+ out=card('Add meal',`${field('Food name','foodName') }<div class="row">${field('Meal','meal')}${field('Quantity / portion','portion')}</div><div class="row">${field('Calories (kcal)','foodCal','number','0')}${field('Protein (g)','foodPro','number','0')}</div>${btn('Save food entry','addFood()')}`)
+ +card('Today totals',`<b>${sum(db.foods,'calories')} kcal</b> • <b>${sum(db.foods,'protein')} g protein</b>`)
+ +card('Food history',list(db.foods,x=>`<div class="entry"><span><b>${esc(x.name)}</b><br><small>${esc(x.meal)} • ${esc(x.portion)} • ${x.date}</small></span><span>${x.calories} kcal<br>${x.protein} g</span></div>`));
+ }else if(page==='Water'){
+ out=card('Water intake',`<p class="metric">${sum(db.water,'ml')} ml</p>${progress(sum(db.water,'ml'),db.profile.waterTarget)}<div class="actions">${btn('+150 ml','quickWater(150)')}${btn('+250 ml','quickWater(250)')}${btn('+500 ml','quickWater(500)')}</div>${field('Custom amount (ml)','waterMl','number','300')}${btn('Add water','quickWater(+document.getElementById("waterMl").value)')}`)
+ +card('History',list(db.water,x=>`<div class="entry"><span>${x.date} • ${x.time}</span><b>${x.ml} ml</b></div>`));
+ }else if(page==='Weight'){
+ out=card('Log weight',`${field('Weight (kg)','weightVal','number',db.profile.weight,'step="0.1"')}${field('Date','weightDate','date',today())}${btn('Save weight','addWeight()')}`)
+ +card('Progress',`<div class="metric">${db.profile.weight} kg</div><p class="muted">Target ${db.profile.targetWeight} kg • ${Math.max(0,db.profile.weight-db.profile.targetWeight).toFixed(1)} kg to target</p>`)
+ +card('Weight history',list(db.weights,x=>`<div class="entry"><span>${x.date}</span><b>${x.kg} kg</b></div>`));
+ }else if(page==='Sleep'){
+ out=card('Log sleep',`${field('Date','sleepDate','date',today())}<div class="row">${field('Bedtime','bed','time','23:30')}${field('Wake time','wake','time','06:30')}</div>${btn('Save sleep','addSleep()')}`)
+ +card('Sleep history',list(db.sleep,x=>`<div class="entry"><span>${x.date}<br><small>${x.bed} – ${x.wake}</small></span><b>${x.hours} hrs</b></div>`));
+ }else if(page==='Workout'){
+ out=card('Log workout',`${field('Workout name','workName','text','Full Body A')}<div class="row">${field('Exercise','exercise')}${field('Rest timer (seconds)','restSec','number','90')}</div><div class="row">${field('Set number','setNo','number','1')}${field('Weight (kg)','setWeight','number','0')}${field('Reps','setReps','number','10')}</div>${btn('Save set','addWorkout()')} ${btn('Start rest timer','startTimer()','') }<p id="timer" class="metric"></p><small>Suggested beginner sessions: Full Body A/B/C, 3 days weekly. Start light and prioritise safe technique.</small>`)
+ +card('Workout history',list(db.workouts,x=>`<div class="entry"><span><b>${esc(x.exercise)}</b><br><small>${x.date} • ${x.name} • Set ${x.set}</small></span><span>${x.weight} kg × ${x.reps}</span></div>`));
+ }else if(page==='Habits'){
+ out=card('Daily habit checklist',db.customHabits.map((h,i)=>`<label class="check"><input type="checkbox" ${db.habits.some(x=>x.date===today()&&x.habit===h&&x.done)?'checked':''} onchange="toggleHabit('${esc(h)}',this.checked)"> ${esc(h)}</label>`).join('')+`${field('Add your own habit','newHabit')}${btn('Add habit','addHabit()')}`)
+ +card('Recent habit history',list(db.habits,x=>`<div class="entry"><span>${esc(x.habit)}<br><small>${x.date}</small></span><b>${x.done?'Done':'Not done'}</b></div>`));
+ }else if(page==='Lifestyle'){
+ out=card('Smoking log',`${field('Cigarettes today','cigs','number','0')}${btn('Save cigarette count','saveLifestyle()')}`)
+ +card('Alcohol log',`<div class="row">${field('Drink','drink')}${field('Quantity (ml)','drinkMl','number','0')}</div>${btn('Add alcohol entry','addDrink()')}`)
+ +card('Lifestyle history',list(db.lifestyle,x=>`<div class="entry"><span>${x.date} • ${esc(x.type)} ${x.detail||''}</span><b>${x.amount}</b></div>`));
+ }else if(page==='Steps'){
+ out=card('Step count',`<div class="metric">${sum(db.steps,'count')}</div>${progress(sum(db.steps,'count'),db.profile.stepsTarget)}${field('Steps for today','stepCount','number','0')}${btn('Save steps','addSteps()')}<p class="muted">Manual entry is available. Automatic Health Connect integration is not enabled in this web version.</p>`)
+ +card('Steps history',list(db.steps,x=>`<div class="entry"><span>${x.date}</span><b>${x.count.toLocaleString()} steps</b></div>`));
+ }else if(page==='Reports'){
+ let last7=arr=>arr.filter(x=>(Date.now()-new Date(x.date).getTime())/86400000<=7);
+ out=card('Last 7 days',`<div class="row"><div><b>${last7(db.foods).reduce((a,x)=>a+x.calories,0)}</b><p class="muted">Calories logged</p></div><div><b>${last7(db.water).reduce((a,x)=>a+x.ml,0)} ml</b><p class="muted">Water logged</p></div><div><b>${last7(db.steps).reduce((a,x)=>a+x.count,0)}</b><p class="muted">Steps logged</p></div></div>`)
+ +card('Recent weight',list(db.weights.slice(-7),x=>`<div class="entry"><span>${x.date}</span><b>${x.kg} kg</b></div>`))
+ +card('Lifestyle totals',`<p>Cigarettes logged: <b>${db.lifestyle.filter(x=>x.type==='Cigarettes').reduce((a,x)=>a+x.amount,0)}</b></p><p>Alcohol logged: <b>${db.lifestyle.filter(x=>x.type==='Alcohol').reduce((a,x)=>a+x.amount,0)} ml</b></p>`);
+ }else if(page==='Settings'){
+ out=card('Your targets & profile',`${field('Current weight (kg)','pWeight','number',db.profile.weight)}${field('Target weight (kg)','pTarget','number',db.profile.targetWeight)}${field('Height (cm)','pHeight','number',db.profile.height)}<div class="row">${field('Calories target','pCal','number',db.profile.calories)}${field('Protein target (g)','pPro','number',db.profile.protein)}</div><div class="row">${field('Water target (ml)','pWater','number',db.profile.waterTarget)}${field('Steps target','pSteps','number',db.profile.stepsTarget)}</div>${btn('Save targets','saveProfile()')}`)
+ +card('Backup & restore',`<div class="actions">${btn('Export backup (JSON)','exportData()')}${btn('Export food CSV','exportFood()')}</div><label>Restore from a previous JSON backup</label><input type="file" id="restoreFile" accept=".json,application/json"><button class="btn" onclick="restoreData()">Restore backup</button><p class="muted">Restore replaces the data currently stored on this device. Export first if you want to keep a copy.</p>`)
+ +card('Reminders',`${field('Reminder time','reminderTime','time','19:00')}<div class="actions">${btn('Enable workout reminder','enableReminder()')}</div><small>Notifications depend on browser permission and whether this app is open or supported as an installed PWA. This version does not guarantee background alarms.</small>`)
+ +card('Data & sync',`<p>Storage: this browser/device only (local storage). Use Export/Restore to move data between devices. Automatic cloud sync and Google sign-in are not configured in this free offline-first version.</p>${btn('Delete all app data','deleteAll()','danger')}`);
+ }
+ root.innerHTML=out;
+}
+function addFood(){let name=document.querySelector('#foodName').value;if(!name)return alert('Enter food name');db.foods.push({name,meal:document.querySelector('#meal').value||'Meal',portion:document.querySelector('#portion').value,calories:+document.querySelector('#foodCal').value,protein:+document.querySelector('#foodPro').value,date:today()});save();render()}
+function quickWater(n){db.water.push({ml:+n,date:today(),time:new Date().toLocaleTimeString()});save();render()}
+function addWeight(){let kg=+document.querySelector('#weightVal').value;db.profile.weight=kg;db.weights.push({kg,date:document.querySelector('#weightDate').value||today()});save();render()}
+function addSleep(){let bed=document.querySelector('#bed').value,wake=document.querySelector('#wake').value;let a=bed.split(':').map(Number),b=wake.split(':').map(Number),mins=(b[0]*60+b[1])-(a[0]*60+a[1]);if(mins<0)mins+=1440;db.sleep.push({bed,wake,hours:+(mins/60).toFixed(2),date:document.querySelector('#sleepDate').value||today()});save();render()}
+function addWorkout(){let v=id=>document.querySelector('#'+id).value;db.workouts.push({name:v('workName'),exercise:v('exercise'),set:+v('setNo'),weight:+v('setWeight'),reps:+v('setReps'),date:today()});save();render()}
+let timerInterval;function startTimer(){let s=+(document.querySelector('#restSec')?.value||90),el=document.querySelector('#timer');clearInterval(timerInterval);el.textContent=s+' sec';timerInterval=setInterval(()=>{s--;if(el)el.textContent=s>0?s+' sec':'Rest complete!';if(s<=0){clearInterval(timerInterval);if('Notification'in window&&Notification.permission==='granted')new Notification('FitTrack: Rest complete')}} ,1000)}
+function toggleHabit(h,done){db.habits.push({habit:h,done,date:today()});save()}
+function addHabit(){let h=document.querySelector('#newHabit').value.trim();if(h&&!db.customHabits.includes(h)){db.customHabits.push(h);save();render()}}
+function saveLifestyle(){let n=+document.querySelector('#cigs').value;db.lifestyle.push({type:'Cigarettes',amount:n,date:today()});save();render()}
+function addDrink(){let type=document.querySelector('#drink').value||'Alcohol',ml=+document.querySelector('#drinkMl').value;db.lifestyle.push({type:'Alcohol',detail:type,amount:ml,date:today()});save();render()}
+function addSteps(){db.steps.push({count:+document.querySelector('#stepCount').value,date:today()});save();render()}
+function saveProfile(){let v=id=>+document.querySelector('#'+id).value;db.profile={weight:v('pWeight'),targetWeight:v('pTarget'),height:v('pHeight'),calories:v('pCal'),protein:v('pPro'),waterTarget:v('pWater'),stepsTarget:v('pSteps')};save();render()}
+function exportData(){let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});download(blob,'fittrack-v2-backup.json')}
+function exportFood(){let rows=[['date','meal','food','portion','calories','protein'],...db.foods.map(x=>[x.date,x.meal,x.name,x.portion,x.calories,x.protein])];download(new Blob([rows.map(r=>r.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\n')],{type:'text/csv'}),'fittrack-food.csv')}
+function download(blob,name){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href)}
+function restoreData(){let f=document.querySelector('#restoreFile').files[0];if(!f)return alert('Choose a backup file');let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(!d.profile||!Array.isArray(d.foods))throw Error();db=d;save();render();alert('Backup restored')}catch(e){alert('That backup file is not valid')}};r.readAsText(f)}
+function enableReminder(){if(!('Notification'in window))return alert('Notifications are not supported in this browser');Notification.requestPermission().then(p=>{if(p==='granted')alert('Permission granted. Browser background reminder delivery is not guaranteed in this version.');else alert('Notification permission was not granted')})}
+function deleteAll(){if(confirm('Delete all FitTrack data from this device? This cannot be undone.')){localStorage.removeItem('fittrackV2');db=JSON.parse(JSON.stringify(defaults));save();render()}}
+render();
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script></body></html>
